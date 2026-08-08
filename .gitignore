@@ -1,0 +1,43 @@
+# =========================
+# Python
+# =========================
+__pycache__/
+*.py[cod]
+*.pyo
+
+# =========================
+# Virtual Environment
+# =========================
+.venv/
+venv/
+
+# =========================
+# VS Code
+# =========================
+.vscode/
+
+# =========================
+# Jupyter
+# =========================
+.ipynb_checkpoints/
+
+# =========================
+# OS Files
+# =========================
+.DS_Store
+Thumbs.db
+
+# =========================
+# Training Outputs
+# =========================
+experiments/
+checkpoints/
+
+# =========================
+# Large Dataset Files
+# =========================
+datasets/eurosat_original/
+datasets/deepglobe_original/
+
+# Optional (if generated)
+datasets/processed/
