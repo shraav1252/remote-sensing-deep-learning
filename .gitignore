@@ -41,3 +41,5 @@ datasets/deepglobe_original/
 
 # Optional (if generated)
 datasets/processed/
+datasets/sen2_lulc/
+*.pth
