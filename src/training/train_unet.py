@@ -85,14 +85,34 @@ def calculate_metrics(
     num_classes,
 ):
 
-    predictions = predictions.view(-1)
-    targets = targets.view(-1)
+    
+    predictions = outputs.argmax(dim=1)
 
-    total_pixels = targets.numel()
+    # Exclude unclassified pixels (label 255)
+    valid_mask = masks != 255
 
-    correct_pixels = (
-        predictions == targets
+    total_correct += (
+        (predictions == masks) & valid_mask
     ).sum().item()
+
+    total_pixels += valid_mask.sum().item()
+
+    for class_id in range(NUM_CLASSES):
+        prediction_class = (
+                (predictions == class_id) & valid_mask
+        )
+
+        target_class = (
+            (masks == class_id) & valid_mask
+     )
+
+        intersection[class_id] += (
+            prediction_class & target_class
+        ).sum()
+
+        union[class_id] += (
+            prediction_class | target_class
+        ).sum()
 
     pixel_accuracy = (
         correct_pixels
@@ -210,13 +230,13 @@ def train_one_epoch(
 # Validation epoch
 # --------------------------------------------------
 
+
 def validate_one_epoch(
     model,
     loader,
     criterion,
     device,
 ):
-
     model.eval()
 
     running_loss = 0.0
@@ -238,14 +258,11 @@ def validate_one_epoch(
     )
 
     with torch.no_grad():
-
         for images, masks in loader:
-
             images = images.to(
                 device,
                 non_blocking=True,
             )
-
             masks = masks.to(
                 device,
                 non_blocking=True,
@@ -253,106 +270,59 @@ def validate_one_epoch(
 
             outputs = model(images)
 
-            loss = criterion(
-                outputs,
-                masks,
-            )
+            loss = criterion(outputs, masks)
 
-            batch_size = (
-                images.size(0)
-            )
-
-            running_loss += (
-                loss.item()
-                * batch_size
-            )
-
+            batch_size = images.size(0)
+            running_loss += loss.item() * batch_size
             total_samples += batch_size
 
-            predictions = (
-                outputs.argmax(
-                    dim=1
-                )
-            )
+            predictions = outputs.argmax(dim=1)
+
+            # Exclude unclassified pixels from metrics
+            valid_mask = masks != 255
 
             total_correct += (
-                predictions == masks
+                (predictions == masks) & valid_mask
             ).sum().item()
 
-            total_pixels += masks.numel()
+            total_pixels += valid_mask.sum().item()
 
-            for class_id in range(
-                NUM_CLASSES
-            ):
-
+            for class_id in range(NUM_CLASSES):
                 prediction_class = (
-                    predictions
-                    == class_id
+                    (predictions == class_id) & valid_mask
                 )
+                target_class = masks == class_id
 
-                target_class = (
-                    masks
-                    == class_id
-                )
-
-                intersection[
-                    class_id
-                ] += (
-                    prediction_class
-                    & target_class
+                intersection[class_id] += (
+                    prediction_class & target_class
                 ).sum()
 
-                union[
-                    class_id
-                ] += (
-                    prediction_class
-                    | target_class
+                union[class_id] += (
+                    prediction_class | target_class
                 ).sum()
 
-    epoch_loss = (
-        running_loss
-        / total_samples
-    )
+    epoch_loss = running_loss / total_samples
 
     pixel_accuracy = (
-        total_correct
-        / total_pixels
+        total_correct / total_pixels
+        if total_pixels > 0 else 0.0
     )
 
     valid_ious = []
 
-    for class_id in range(
-        NUM_CLASSES
-    ):
-
-        if union[class_id] > 0:
-
+    for class_id in range(NUM_CLASSES):
+        if union[class_id].item() > 0:
             class_iou = (
-                intersection[class_id]
-                / union[class_id]
+                intersection[class_id] / union[class_id]
             ).item()
+            valid_ious.append(class_iou)
 
-            valid_ious.append(
-                class_iou
-            )
-
-    if valid_ious:
-
-        mean_iou = (
-            sum(valid_ious)
-            / len(valid_ious)
-        )
-
-    else:
-
-        mean_iou = 0.0
-
-    return (
-        epoch_loss,
-        pixel_accuracy,
-        mean_iou,
+    mean_iou = (
+        sum(valid_ious) / len(valid_ious)
+        if valid_ious else 0.0
     )
 
+    return epoch_loss, pixel_accuracy, mean_iou
 
 # --------------------------------------------------
 # Main
@@ -470,7 +440,7 @@ def main():
         class_weights=class_weights,
         ce_weight=CE_WEIGHT,
         dice_weight=DICE_WEIGHT,
-        ignore_index=-100,
+        ignore_index=255,
     ).to(device)
 
     # --------------------------------------------------

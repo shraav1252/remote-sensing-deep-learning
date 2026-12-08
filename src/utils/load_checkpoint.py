@@ -3,7 +3,7 @@ import torch
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
-CHECKPOINT = PROJECT_ROOT / "checkpoints" / "best_model.pth"
+CHECKPOINT = PROJECT_ROOT / "experiments" / "resnet18" / "checkpoints" / "best_model.pth"
 
 
 def load_best_model(model, device):

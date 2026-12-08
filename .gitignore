@@ -43,3 +43,5 @@ datasets/deepglobe_original/
 datasets/processed/
 datasets/sen2_lulc/
 *.pth
+
+datasets/
